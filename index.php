@@ -24,7 +24,7 @@
 
 define('FM_TITLE', '文件管理器');
 define('FM_VERSION', '2.0.0');
-define('FM_BUILD', '20261219-1797645556');   // 构建标记：页面源码中可核对服务器上的文件版本（格式：日期-Unix秒）
+define('FM_BUILD', '20261219-1797646059');   // 构建标记：页面源码中可核对服务器上的文件版本（格式：日期-Unix秒）
 define('FM_CONFIG', __DIR__ . '/fm_config.php');   // 配置文件（自动生成）
 define('FM_MAX_TEXT_SIZE', 2 * 1024 * 1024);       // 2MB：在线查看/编辑的大小上限
 define('FM_TEXT_EXTS', 'php,phtml,txt,md,markdown,json,js,mjs,cjs,ts,jsx,tsx,css,scss,less,sass,html,htm,xhtml,xml,xsl,yml,yaml,ini,env,log,csv,tsv,sql,sh,bash,bat,cmd,py,rb,go,java,c,h,cpp,hpp,cs,rs,swift,kt,lua,pl,conf,cfg,htaccess,gitignore,gitattributes,editorconfig,lock,svg,vue,toml,properties,diff,patch');
@@ -4239,11 +4239,25 @@ function fm_render_logs() {
 <div class="wrap">
   <div class="crumb"><a href="<?= fm_e(fm_self()) ?>">← 返回主页</a><span class="sep">/</span><span class="cur">📋 操作日志</span></div>
   <div class="panel" style="padding:12px 14px;margin-bottom:12px">
-    <div class="log-filter-head">
+    <div class="log-toolbar">
       <button class="btn primary" type="button" id="fm-log-filter-toggle" aria-expanded="<?= $qs ? 'true' : 'false' ?>" aria-controls="fm-log-filter-form" onclick="fmLogFilterToggle()">🔍 筛选</button>
       <a class="btn" href="?logs=1">重置</a>
       <a class="btn" href="<?= fm_e($base . '&export=csv') ?>">⬇ 导出 CSV</a>
-      <?php if ($qs): ?><span class="mut" style="font-size:12px">已应用 <?= count($qs) ?> 个筛选条件</span><?php endif; ?>
+      <span class="mut log-count">共 <?= (int)$total ?> 条记录 · 第 <?= (int)$page ?> / <?= (int)$pages ?> 页<?php if ($qs): ?> · 已应用 <?= count($qs) ?> 个筛选条件<?php endif; ?></span>
+      <span class="spacer"></span>
+      <form method="post" action="" class="log-ret-form">
+        <input type="hidden" name="action" value="setlogretention">
+        <input type="hidden" name="csrf" value="<?= fm_e(fm_csrf_token()) ?>">
+        <label class="mut" style="margin:0;font-size:12px;display:inline-flex;align-items:center;gap:4px">自动清理
+          <input type="number" name="days" min="0" max="3650" value="<?= (int)$ret ?>" style="width:64px;padding:5px 6px;font-size:12px"> 天前
+        </label>
+        <button class="btn sm" type="submit">保存</button>
+      </form>
+      <form method="post" action="">
+        <input type="hidden" name="action" value="clearlog">
+        <input type="hidden" name="csrf" value="<?= fm_e(fm_csrf_token()) ?>">
+        <button class="btn danger" type="button" onclick="fmConfirmForm(this.form,'清空操作日志','确定清空操作日志吗？','清空',true)">🗑 清空日志</button>
+      </form>
     </div>
     <form method="get" action="" class="log-filter" id="fm-log-filter-form"<?= $qs ? '' : ' style="display:none"' ?>>
       <input type="hidden" name="logs" value="1">
@@ -4256,23 +4270,6 @@ function fm_render_logs() {
       <div class="log-filter-btns">
         <button class="btn primary" type="submit">应用筛选</button>
       </div>
-    </form>
-  </div>
-  <div class="toolbar">
-    <span class="mut" style="font-size:12px">共 <?= (int)$total ?> 条记录 · 第 <?= (int)$page ?> / <?= (int)$pages ?> 页</span>
-    <span class="spacer"></span>
-    <form method="post" action="" class="log-ret-form">
-      <input type="hidden" name="action" value="setlogretention">
-      <input type="hidden" name="csrf" value="<?= fm_e(fm_csrf_token()) ?>">
-      <label class="mut" style="margin:0;font-size:12px;display:inline-flex;align-items:center;gap:4px">自动清理
-        <input type="number" name="days" min="0" max="3650" value="<?= (int)$ret ?>" style="width:64px;padding:5px 6px;font-size:12px"> 天前
-      </label>
-      <button class="btn sm" type="submit">保存</button>
-    </form>
-    <form method="post" action="">
-      <input type="hidden" name="action" value="clearlog">
-      <input type="hidden" name="csrf" value="<?= fm_e(fm_csrf_token()) ?>">
-      <button class="btn danger" type="button" onclick="fmConfirmForm(this.form,'清空操作日志','确定清空操作日志吗？','清空',true)">🗑 清空日志</button>
     </form>
   </div>
   <div class="panel">
