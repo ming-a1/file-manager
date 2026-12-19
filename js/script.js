@@ -1549,6 +1549,18 @@ function fmTrustUnitPick(btn){
     var inp=wrap.querySelector('input[type=hidden]');
     if(inp)inp.value=btn.getAttribute('data-val')||'d';
 }
+/* 操作日志：点击“筛选”展开/收起筛选条件 */
+function fmLogFilterToggle(){
+    var f=document.getElementById('fm-log-filter-form'); if(!f)return;
+    var btn=document.getElementById('fm-log-filter-toggle');
+    var open=f.style.display==='none';
+    f.style.display=open?'flex':'none';
+    if(btn)btn.setAttribute('aria-expanded',open?'true':'false');
+    if(open){
+        var inp=f.querySelector('input[type=text]');
+        if(inp)setTimeout(function(){inp.focus();},30);
+    }
+}
 /* 把原生 select 增强为分段按钮（保留隐藏 select 以兼容表单提交与既有逻辑） */
 function fmSegEnhance(sel){
     if(!sel||!sel.options||sel.getAttribute('data-fm-seg')==='1')return;

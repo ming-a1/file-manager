@@ -24,7 +24,7 @@
 
 define('FM_TITLE', '文件管理器');
 define('FM_VERSION', '2.0.0');
-define('FM_BUILD', '20261219-1797644222');   // 构建标记：页面源码中可核对服务器上的文件版本（格式：日期-Unix秒）
+define('FM_BUILD', '20261219-1797645556');   // 构建标记：页面源码中可核对服务器上的文件版本（格式：日期-Unix秒）
 define('FM_CONFIG', __DIR__ . '/fm_config.php');   // 配置文件（自动生成）
 define('FM_MAX_TEXT_SIZE', 2 * 1024 * 1024);       // 2MB：在线查看/编辑的大小上限
 define('FM_TEXT_EXTS', 'php,phtml,txt,md,markdown,json,js,mjs,cjs,ts,jsx,tsx,css,scss,less,sass,html,htm,xhtml,xml,xsl,yml,yaml,ini,env,log,csv,tsv,sql,sh,bash,bat,cmd,py,rb,go,java,c,h,cpp,hpp,cs,rs,swift,kt,lua,pl,conf,cfg,htaccess,gitignore,gitattributes,editorconfig,lock,svg,vue,toml,properties,diff,patch');
@@ -4239,7 +4239,13 @@ function fm_render_logs() {
 <div class="wrap">
   <div class="crumb"><a href="<?= fm_e(fm_self()) ?>">← 返回主页</a><span class="sep">/</span><span class="cur">📋 操作日志</span></div>
   <div class="panel" style="padding:12px 14px;margin-bottom:12px">
-    <form method="get" action="" class="log-filter">
+    <div class="log-filter-head">
+      <button class="btn primary" type="button" id="fm-log-filter-toggle" aria-expanded="<?= $qs ? 'true' : 'false' ?>" aria-controls="fm-log-filter-form" onclick="fmLogFilterToggle()">🔍 筛选</button>
+      <a class="btn" href="?logs=1">重置</a>
+      <a class="btn" href="<?= fm_e($base . '&export=csv') ?>">⬇ 导出 CSV</a>
+      <?php if ($qs): ?><span class="mut" style="font-size:12px">已应用 <?= count($qs) ?> 个筛选条件</span><?php endif; ?>
+    </div>
+    <form method="get" action="" class="log-filter" id="fm-log-filter-form"<?= $qs ? '' : ' style="display:none"' ?>>
       <input type="hidden" name="logs" value="1">
       <label>用户<input type="text" name="user" value="<?= fm_e($filters['user']) ?>" placeholder="用户名"></label>
       <label>IP<input type="text" name="ip" value="<?= fm_e($filters['ip']) ?>" placeholder="IP"></label>
@@ -4248,9 +4254,7 @@ function fm_render_logs() {
       <label>开始日期<input type="date" name="from" value="<?= fm_e($filters['from']) ?>"></label>
       <label>结束日期<input type="date" name="to" value="<?= fm_e($filters['to']) ?>"></label>
       <div class="log-filter-btns">
-        <button class="btn primary" type="submit">筛选</button>
-        <a class="btn" href="?logs=1">重置</a>
-        <a class="btn" href="<?= fm_e($base . '&export=csv') ?>">⬇ 导出 CSV</a>
+        <button class="btn primary" type="submit">应用筛选</button>
       </div>
     </form>
   </div>
