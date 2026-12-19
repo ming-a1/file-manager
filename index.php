@@ -24,7 +24,7 @@
 
 define('FM_TITLE', '文件管理器');
 define('FM_VERSION', '2.0.0');
-define('FM_BUILD', '20261219-1797643657');   // 构建标记：页面源码中可核对服务器上的文件版本（格式：日期-Unix秒）
+define('FM_BUILD', '20261219-1797643906');   // 构建标记：页面源码中可核对服务器上的文件版本（格式：日期-Unix秒）
 define('FM_CONFIG', __DIR__ . '/fm_config.php');   // 配置文件（自动生成）
 define('FM_MAX_TEXT_SIZE', 2 * 1024 * 1024);       // 2MB：在线查看/编辑的大小上限
 define('FM_TEXT_EXTS', 'php,phtml,txt,md,markdown,json,js,mjs,cjs,ts,jsx,tsx,css,scss,less,sass,html,htm,xhtml,xml,xsl,yml,yaml,ini,env,log,csv,tsv,sql,sh,bash,bat,cmd,py,rb,go,java,c,h,cpp,hpp,cs,rs,swift,kt,lua,pl,conf,cfg,htaccess,gitignore,gitattributes,editorconfig,lock,svg,vue,toml,properties,diff,patch');
@@ -3689,7 +3689,7 @@ function fm_page_head($title, $dir = null, $bodyClass = '') {
     <div class="modal-body">
       <div id="fm-share-target" class="mut" style="font-size:13px;word-break:break-all;margin-bottom:12px"></div>
       <label for="fm-share-expire" style="margin-top:0">有效期</label>
-      <select id="fm-share-expire" class="conflict-sel" style="width:100%;padding:8px 10px" onchange="fmShareExpireChange()">
+      <select id="fm-share-expire" class="conflict-sel" data-seg-block="1" aria-label="分享有效期" style="width:100%;padding:8px 10px" onchange="fmShareExpireChange()">
         <option value="0">永久有效</option>
         <option value="3600">1 小时</option>
         <option value="86400">1 天</option>
@@ -3699,7 +3699,7 @@ function fm_page_head($title, $dir = null, $bodyClass = '') {
       </select>
       <div class="fm-share-custom" id="fm-share-custom">
         <input id="fm-share-num" type="number" min="1" step="1" value="30" inputmode="numeric" autocomplete="off">
-        <select id="fm-share-unit" class="conflict-sel">
+        <select id="fm-share-unit" class="conflict-sel" aria-label="自定义有效期单位">
           <option value="60">分钟</option>
           <option value="3600">小时</option>
           <option value="86400">天</option>
@@ -4072,7 +4072,7 @@ var FM_ENC_DIRS=<?= json_encode(array_values(fm_enc_dir_options()), JSON_UNESCAP
         <label for="pp-idle" style="margin-top:0">闲置自动登出</label>
         <div style="display:flex;gap:8px">
           <input id="pp-idle" type="number" name="idletime" value="<?= (int)$__iv ?>" min="0" step="1" style="flex:1">
-          <select name="idleunit" class="pp-unit">
+          <select name="idleunit" class="pp-unit" aria-label="闲置登出时长单位">
             <option value="h"<?= $__iu === 'h' ? ' selected' : '' ?>>小时</option>
             <option value="m"<?= $__iu === 'm' ? ' selected' : '' ?>>分钟</option>
             <option value="d"<?= $__iu === 'd' ? ' selected' : '' ?>>天</option>
@@ -5027,7 +5027,7 @@ var FM_CM_MODE=<?= json_encode($cmModeJs) ?>;
         <button class="btn primary" type="submit">💾 保存修改</button>
         <a class="btn" href="<?= fm_e(fm_back($parent)) ?>">取消返回</a>
         <label for="fm-ed-enc" class="mut" style="font-size:12px;margin:0;display:inline-flex;align-items:center;gap:6px">编码
-          <select id="fm-ed-enc" name="encoding" class="conflict-sel" style="width:auto;padding:4px 8px">
+          <select id="fm-ed-enc" name="encoding" class="conflict-sel" aria-label="文件编码" style="width:auto;padding:4px 8px">
             <option value="UTF-8"<?= $origEncoding === 'UTF-8' ? ' selected' : '' ?>>UTF-8</option>
             <option value="GBK"<?= $origEncoding === 'GBK' ? ' selected' : '' ?>>GBK / GB18030</option>
           </select>

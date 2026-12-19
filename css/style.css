@@ -18,7 +18,11 @@ a{color:var(--accent);text-decoration:none}a:hover{text-decoration:none}
 .fm-seg{display:inline-flex;align-items:center;gap:2px;padding:3px;background:var(--panel2);border:1px solid var(--border);border-radius:8px;flex:0 0 auto}
 .fm-seg-btn{border:none;background:transparent;color:var(--muted);font-family:inherit;font-size:13px;line-height:1.2;padding:7px 10px;border-radius:6px;cursor:pointer;transition:.15s;white-space:nowrap}
 .fm-seg-btn:hover{color:var(--accent)}
+.fm-seg-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .fm-seg-btn.active{background:var(--panel);color:var(--accent);font-weight:600;box-shadow:0 1px 3px rgba(16,24,40,.1)}
+.fm-seg-block{display:flex;width:100%;flex-wrap:wrap}
+.fm-seg-block .fm-seg-btn{flex:1 1 auto;text-align:center}
+.fm-native-sel{display:none!important}
 .crumb{display:flex;flex-wrap:wrap;align-items:center;font-size:14px;padding:18px 0 8px;word-break:break-all}
 .crumb a{color:var(--muted)}.crumb a:hover{color:var(--accent)}
 .crumb .sep{color:var(--muted);opacity:.45;margin:0 5px}.crumb .cur{color:var(--text);font-weight:600}
@@ -175,6 +179,8 @@ a.fm-dropdir.drag-over{background:rgba(47,125,246,.18);color:var(--accent)!impor
 body.fm-dragging,body.fm-dragging *{cursor:grabbing!important}
 .fileitem.conflict{border-color:rgba(199,119,0,.55);background:rgba(199,119,0,.06)}
 .fileitem .cbadge{color:var(--warn);font-size:11.5px;white-space:nowrap;flex-shrink:0}
+.fileitem .fm-seg{padding:2px;border-radius:6px}
+.fileitem .fm-seg-btn{padding:4px 8px;font-size:11.5px;border-radius:5px}
 .conflict-sel{font-size:12px;padding:2px 4px;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--text);flex-shrink:0;font-family:inherit;outline:none}
 .conflict-sel:focus{border-color:var(--accent)}
 /* 屏蔽列表输入框 */

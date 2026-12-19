@@ -804,6 +804,7 @@
             var x=items[i].querySelector('.fitem-x');
             if(x){items[i].insertBefore(badge,x);items[i].insertBefore(sel,x);}
             else{items[i].appendChild(badge);items[i].appendChild(sel);}
+            fmSegEnhance(sel);
         }
     }
     function fmUpRandId(){
@@ -1164,11 +1165,11 @@ function fmShareOpenBatch(items){
     fmShareOpenCommon();
 }
 function fmShareOpenCommon(){
-    var ex=document.getElementById('fm-share-expire'); if(ex)ex.value='0';
+    var ex=document.getElementById('fm-share-expire'); if(ex){ex.value='0'; if(ex._fmSegSync)ex._fmSegSync();}
     var cu=document.getElementById('fm-share-custom'); if(cu)cu.classList.remove('show');
     var uh=document.getElementById('fm-share-unit-hint'); if(uh)uh.style.display='none';
     var sn=document.getElementById('fm-share-num'); if(sn)sn.value='30';
-    var su=document.getElementById('fm-share-unit'); if(su)su.value='60';
+    var su=document.getElementById('fm-share-unit'); if(su){su.value='60'; if(su._fmSegSync)su._fmSegSync();}
     var ps=document.getElementById('fm-share-pass'); if(ps)ps.value='';
     var md=document.getElementById('fm-share-maxdl'); if(md)md.value='0';
     var nt=document.getElementById('fm-share-note'); if(nt)nt.value='';
@@ -1546,8 +1547,52 @@ function fmTrustUnitPick(btn){
     var inp=wrap.querySelector('input[type=hidden]');
     if(inp)inp.value=btn.getAttribute('data-val')||'d';
 }
+/* 把原生 select 增强为分段按钮（保留隐藏 select 以兼容表单提交与既有逻辑） */
+function fmSegEnhance(sel){
+    if(!sel||!sel.options||sel.getAttribute('data-fm-seg')==='1')return;
+    sel.setAttribute('data-fm-seg','1');
+    var wrap=document.createElement('div');
+    wrap.className='fm-seg'+(sel.getAttribute('data-seg-block')==='1'?' fm-seg-block':'');
+    if(sel.id)wrap.id=sel.id+'-seg';
+    wrap.setAttribute('role','group');
+    var label=sel.getAttribute('aria-label')||sel.getAttribute('data-label')||'';
+    if(label)wrap.setAttribute('aria-label',label);
+    function sync(){
+        var btns=wrap.querySelectorAll('.fm-seg-btn');
+        for(var i=0;i<btns.length;i++){
+            var on=btns[i].getAttribute('data-val')===sel.value;
+            btns[i].classList.toggle('active',on);
+            btns[i].setAttribute('aria-pressed',on?'true':'false');
+        }
+    }
+    for(var i=0;i<sel.options.length;i++){
+        (function(o){
+            var b=document.createElement('button');
+            b.type='button';
+            b.className='fm-seg-btn';
+            b.setAttribute('data-val',o.value);
+            b.textContent=o.textContent;
+            b.addEventListener('click',function(){
+                var changed=sel.value!==o.value;
+                sel.value=o.value;
+                sync();
+                if(changed)sel.dispatchEvent(new Event('change',{bubbles:true}));
+            });
+            wrap.appendChild(b);
+        })(sel.options[i]);
+    }
+    sel._fmSegSync=sync;
+    sel.addEventListener('change',sync);
+    sel.classList.add('fm-native-sel');
+    sel.setAttribute('tabindex','-1');
+    sel.setAttribute('aria-hidden','true');
+    if(sel.parentNode)sel.parentNode.insertBefore(wrap,sel.nextSibling);
+    sync();
+}
 (function(){
     function init(){
+        var sels=document.querySelectorAll('select');
+        for(var i=0;i<sels.length;i++)fmSegEnhance(sels[i]);
         var el=document.getElementById('fm-totp-trust-status');
         if(!el)return;
         var left=parseInt(el.getAttribute('data-remain')||'0',10)||0;
