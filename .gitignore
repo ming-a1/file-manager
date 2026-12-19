@@ -1,0 +1,16 @@
+# 运行时配置与数据（部署时生成，不进入仓库）
+fm_config.php
+.fm_log.php
+.trash/
+uploads/
+FMSESSID*
+*.bak
+*.conf
+.user.ini
+.htaccess
+
+# 编辑器/依赖缓存与旧版未引用资源
+assets/
+node_modules/
+.DS_Store
+Thumbs.db
