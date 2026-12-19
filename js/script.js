@@ -1561,6 +1561,151 @@ function fmLogFilterToggle(){
         if(inp)setTimeout(function(){inp.focus();},30);
     }
 }
+/* 自定义日期选择器：把原生 input[type=date] 增强为统一的日期按钮与日历弹层 */
+var fmDateActive=null, fmDatePopEl=null, fmDateView=null;
+function fmDatePad(n){ return (n<10?'0':'')+n; }
+function fmDateStr(d){ return d.getFullYear()+'-'+fmDatePad(d.getMonth()+1)+'-'+fmDatePad(d.getDate()); }
+function fmDateParse(v){
+    var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||'');
+    if(!m)return null;
+    var y=+m[1],mo=+m[2],da=+m[3];
+    var d=new Date(y,mo-1,da);
+    if(d.getFullYear()!==y||d.getMonth()!==mo-1||d.getDate()!==da)return null;
+    return d;
+}
+function fmDateSync(inp){
+    if(!inp||!inp._fmDateBtn)return;
+    var b=inp._fmDateBtn, val=inp.value||'';
+    var span=b.querySelector('.fm-date-val');
+    if(span)span.textContent=val||'选择日期';
+    b.classList.toggle('empty',!val);
+}
+function fmDateClose(){
+    if(fmDatePopEl)fmDatePopEl.classList.remove('show');
+    if(fmDateActive&&fmDateActive._fmDateBtn)fmDateActive._fmDateBtn.classList.remove('open');
+    fmDateActive=null;
+}
+function fmDateRender(){
+    if(!fmDatePopEl||!fmDateView)return;
+    var y=fmDateView.y, m=fmDateView.m;
+    var sel=fmDateActive?fmDateParse(fmDateActive.value):null;
+    var today=new Date(); var todayStr=fmDateStr(today);
+    var first=new Date(y,m,1).getDay();
+    var days=new Date(y,m+1,0).getDate();
+    var html='<div class="fm-date-head"><span class="fm-date-title">'+y+'年'+(m+1)+'月</span>'
+      +'<span class="fm-date-nav"><button type="button" data-nav="-1" title="上个月">‹</button><button type="button" data-nav="1" title="下个月">›</button></span></div>'
+      +'<div class="fm-date-grid">';
+    var wd=['日','一','二','三','四','五','六'];
+    for(var w=0;w<7;w++)html+='<div class="fm-date-wd">'+wd[w]+'</div>';
+    for(var b=0;b<first;b++)html+='<div class="fm-date-blank"></div>';
+    for(var d=1;d<=days;d++){
+        var ds=y+'-'+fmDatePad(m+1)+'-'+fmDatePad(d);
+        var cls='fm-date-day';
+        if(ds===todayStr)cls+=' today';
+        if(sel&&ds===fmDateStr(sel))cls+=' sel';
+        html+='<button type="button" class="'+cls+'" data-date="'+ds+'">'+d+'</button>';
+    }
+    html+='</div><div class="fm-date-foot"><button type="button" data-today="1">今天</button><button type="button" data-clear="1" class="mut">清除日期</button></div>';
+    fmDatePopEl.innerHTML=html;
+}
+function fmDatePosition(btn){
+    if(!fmDatePopEl||!btn)return;
+    var r=btn.getBoundingClientRect();
+    var pw=fmDatePopEl.offsetWidth, ph=fmDatePopEl.offsetHeight;
+    var left=Math.min(Math.max(8,r.left),Math.max(8,window.innerWidth-pw-8));
+    var top=r.bottom+6;
+    if(top+ph>window.innerHeight-8)top=Math.max(8,r.top-ph-6);
+    fmDatePopEl.style.left=left+'px';
+    fmDatePopEl.style.top=top+'px';
+}
+function fmDateEnsurePop(){
+    if(fmDatePopEl)return fmDatePopEl;
+    fmDatePopEl=document.createElement('div');
+    fmDatePopEl.className='fm-date-pop';
+    fmDatePopEl.setAttribute('role','dialog');
+    fmDatePopEl.setAttribute('aria-label','选择日期');
+    document.body.appendChild(fmDatePopEl);
+    fmDatePopEl.addEventListener('click',function(e){
+        var t=e.target;
+        var nav=t.closest?t.closest('[data-nav]'):null;
+        if(nav&&fmDateView){
+            fmDateView.m+=parseInt(nav.getAttribute('data-nav'),10);
+            if(fmDateView.m<0){fmDateView.m=11;fmDateView.y--;}
+            if(fmDateView.m>11){fmDateView.m=0;fmDateView.y++;}
+            fmDateRender();
+            if(fmDateActive)fmDatePosition(fmDateActive._fmDateBtn);
+            return;
+        }
+        var day=t.closest?t.closest('.fm-date-day'):null;
+        if(day&&fmDateActive){
+            fmDateActive.value=day.getAttribute('data-date');
+            fmDateSync(fmDateActive);
+            fmDateActive.dispatchEvent(new Event('change',{bubbles:true}));
+            fmDateClose();
+            return;
+        }
+        if(t.closest&&t.closest('[data-today]')&&fmDateActive){
+            fmDateActive.value=fmDateStr(new Date());
+            fmDateSync(fmDateActive);
+            fmDateActive.dispatchEvent(new Event('change',{bubbles:true}));
+            fmDateClose();
+            return;
+        }
+        if(t.closest&&t.closest('[data-clear]')&&fmDateActive){
+            fmDateActive.value='';
+            fmDateSync(fmDateActive);
+            fmDateActive.dispatchEvent(new Event('change',{bubbles:true}));
+            fmDateClose();
+        }
+    });
+    return fmDatePopEl;
+}
+function fmDateOpen(inp){
+    var btn=inp._fmDateBtn; if(!btn)return;
+    if(fmDateActive===inp){ fmDateClose(); return; }
+    fmDateClose();
+    fmDateActive=inp;
+    fmDateEnsurePop();
+    var sel=fmDateParse(inp.value);
+    var base=sel||new Date();
+    fmDateView={y:base.getFullYear(),m:base.getMonth()};
+    fmDateRender();
+    fmDatePopEl.classList.add('show');
+    btn.classList.add('open');
+    fmDatePosition(btn);
+}
+function fmDateEnhance(inp){
+    if(!inp||inp.getAttribute('data-fm-date')==='1')return;
+    inp.setAttribute('data-fm-date','1');
+    inp.classList.add('fm-native-date');
+    inp.setAttribute('tabindex','-1');
+    inp.setAttribute('aria-hidden','true');
+    var wrap=document.createElement('div');
+    wrap.className='fm-date-wrap';
+    var btn=document.createElement('button');
+    btn.type='button';
+    btn.className='fm-date-btn';
+    btn.setAttribute('aria-haspopup','dialog');
+    btn.innerHTML='<span class="fm-date-val"></span><span class="fm-date-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M8 2v4M16 2v4M3 10h18"></path></svg></span>';
+    if(inp.parentNode){
+        inp.parentNode.insertBefore(wrap,inp);
+        wrap.appendChild(inp);
+        wrap.appendChild(btn);
+    }
+    inp._fmDateBtn=btn;
+    btn.addEventListener('click',function(e){ e.stopPropagation(); fmDateOpen(inp); });
+    inp.addEventListener('change',function(){ fmDateSync(inp); });
+    fmDateSync(inp);
+}
+document.addEventListener('click',function(e){
+    if(!fmDateActive)return;
+    if(fmDatePopEl&&fmDatePopEl.contains(e.target))return;
+    if(fmDateActive._fmDateBtn&&fmDateActive._fmDateBtn.contains(e.target))return;
+    fmDateClose();
+});
+document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&fmDateActive)fmDateClose(); });
+window.addEventListener('scroll',function(){ if(fmDateActive)fmDateClose(); },true);
+window.addEventListener('resize',function(){ if(fmDateActive)fmDateClose(); });
 /* 把原生 select 增强为分段按钮（保留隐藏 select 以兼容表单提交与既有逻辑） */
 function fmSegEnhance(sel){
     if(!sel||!sel.options||sel.getAttribute('data-fm-seg')==='1')return;
@@ -1607,6 +1752,8 @@ function fmSegEnhance(sel){
     function init(){
         var sels=document.querySelectorAll('select');
         for(var i=0;i<sels.length;i++)fmSegEnhance(sels[i]);
+        var dates=document.querySelectorAll('input[type=date]');
+        for(var j=0;j<dates.length;j++)fmDateEnhance(dates[j]);
         var el=document.getElementById('fm-totp-trust-status');
         if(!el)return;
         var left=parseInt(el.getAttribute('data-remain')||'0',10)||0;

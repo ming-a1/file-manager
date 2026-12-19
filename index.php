@@ -24,7 +24,7 @@
 
 define('FM_TITLE', '文件管理器');
 define('FM_VERSION', '2.0.0');
-define('FM_BUILD', '20261219-1797646142');   // 构建标记：页面源码中可核对服务器上的文件版本（格式：日期-Unix秒）
+define('FM_BUILD', '20261219-1797646377');   // 构建标记：页面源码中可核对服务器上的文件版本（格式：日期-Unix秒）
 define('FM_CONFIG', __DIR__ . '/fm_config.php');   // 配置文件（自动生成）
 define('FM_MAX_TEXT_SIZE', 2 * 1024 * 1024);       // 2MB：在线查看/编辑的大小上限
 define('FM_TEXT_EXTS', 'php,phtml,txt,md,markdown,json,js,mjs,cjs,ts,jsx,tsx,css,scss,less,sass,html,htm,xhtml,xml,xsl,yml,yaml,ini,env,log,csv,tsv,sql,sh,bash,bat,cmd,py,rb,go,java,c,h,cpp,hpp,cs,rs,swift,kt,lua,pl,conf,cfg,htaccess,gitignore,gitattributes,editorconfig,lock,svg,vue,toml,properties,diff,patch');
