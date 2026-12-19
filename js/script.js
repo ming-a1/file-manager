@@ -1535,6 +1535,17 @@ function fmTrustFmt(sec){
     var t=p(h)+':'+p(m)+':'+p(s);
     return d>0 ? d+' 天 '+t : t;
 }
+function fmTrustUnitPick(btn){
+    var wrap=btn&&btn.parentNode; if(!wrap)return;
+    var btns=wrap.querySelectorAll('.fm-seg-btn');
+    for(var i=0;i<btns.length;i++){
+        var on=btns[i]===btn;
+        btns[i].classList.toggle('active',on);
+        btns[i].setAttribute('aria-pressed',on?'true':'false');
+    }
+    var inp=wrap.querySelector('input[type=hidden]');
+    if(inp)inp.value=btn.getAttribute('data-val')||'d';
+}
 (function(){
     function init(){
         var el=document.getElementById('fm-totp-trust-status');

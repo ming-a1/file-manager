@@ -24,7 +24,7 @@
 
 define('FM_TITLE', '文件管理器');
 define('FM_VERSION', '2.0.0');
-define('FM_BUILD', '20261219-1797643234');   // 构建标记：页面源码中可核对服务器上的文件版本（格式：日期-Unix秒）
+define('FM_BUILD', '20261219-1797643657');   // 构建标记：页面源码中可核对服务器上的文件版本（格式：日期-Unix秒）
 define('FM_CONFIG', __DIR__ . '/fm_config.php');   // 配置文件（自动生成）
 define('FM_MAX_TEXT_SIZE', 2 * 1024 * 1024);       // 2MB：在线查看/编辑的大小上限
 define('FM_TEXT_EXTS', 'php,phtml,txt,md,markdown,json,js,mjs,cjs,ts,jsx,tsx,css,scss,less,sass,html,htm,xhtml,xml,xsl,yml,yaml,ini,env,log,csv,tsv,sql,sh,bash,bat,cmd,py,rb,go,java,c,h,cpp,hpp,cs,rs,swift,kt,lua,pl,conf,cfg,htaccess,gitignore,gitattributes,editorconfig,lock,svg,vue,toml,properties,diff,patch');
@@ -3773,12 +3773,13 @@ if ($__trustTtl > 0) {
           <input type="hidden" name="csrf" value="<?= fm_e(fm_csrf_token()) ?>">
           <label for="pp-trust-num" style="margin-top:0">自定义信任时长（0 = 不信任，每次登录都需验证）</label>
           <div style="display:flex;gap:8px">
-            <input id="pp-trust-num" type="number" name="trustnum" value="<?= (int)$__ttVal ?>" min="0" max="365" step="1" style="flex:1">
-            <select name="trustunit" class="pp-unit">
-              <option value="m"<?= $__ttUnit === 'm' ? ' selected' : '' ?>>分钟</option>
-              <option value="h"<?= $__ttUnit === 'h' ? ' selected' : '' ?>>小时</option>
-              <option value="d"<?= $__ttUnit === 'd' ? ' selected' : '' ?>>天</option>
-            </select>
+            <input id="pp-trust-num" type="number" name="trustnum" value="<?= (int)$__ttVal ?>" min="0" max="365" step="1" style="flex:1;min-width:0">
+            <div class="fm-seg" id="fm-trust-unit" role="group" aria-label="信任时长单位">
+              <input type="hidden" name="trustunit" value="<?= fm_e($__ttUnit) ?>">
+              <button type="button" class="fm-seg-btn<?= $__ttUnit === 'm' ? ' active' : '' ?>" data-val="m" aria-pressed="<?= $__ttUnit === 'm' ? 'true' : 'false' ?>" onclick="fmTrustUnitPick(this)">分钟</button>
+              <button type="button" class="fm-seg-btn<?= $__ttUnit === 'h' ? ' active' : '' ?>" data-val="h" aria-pressed="<?= $__ttUnit === 'h' ? 'true' : 'false' ?>" onclick="fmTrustUnitPick(this)">小时</button>
+              <button type="button" class="fm-seg-btn<?= $__ttUnit === 'd' ? ' active' : '' ?>" data-val="d" aria-pressed="<?= $__ttUnit === 'd' ? 'true' : 'false' ?>" onclick="fmTrustUnitPick(this)">天</button>
+            </div>
           </div>
           <div class="mut" style="font-size:12px;margin:6px 0 0">保存后当前浏览器立即进入新的信任期；最长 365 天。</div>
           <div style="display:flex;justify-content:flex-end;margin-top:10px">
