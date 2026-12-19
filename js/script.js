@@ -1524,3 +1524,35 @@ document.addEventListener('DOMContentLoaded',function(){
         setTimeout(function(){ if(typeof fmOpenSet==='function')fmOpenSet('totp'); },50);
     }
 });
+
+/* ============================================================
+ *  两步验证信任倒计时
+ * ========================================================== */
+function fmTrustFmt(sec){
+    sec=Math.max(0,Math.floor(sec));
+    var d=Math.floor(sec/86400), h=Math.floor((sec%86400)/3600), m=Math.floor((sec%3600)/60), s=sec%60;
+    function p(n){ return (n<10?'0':'')+n; }
+    var t=p(h)+':'+p(m)+':'+p(s);
+    return d>0 ? d+' 天 '+t : t;
+}
+(function(){
+    function init(){
+        var el=document.getElementById('fm-totp-trust-status');
+        if(!el)return;
+        var left=parseInt(el.getAttribute('data-remain')||'0',10)||0;
+        if(left<=0)return;
+        var out=document.getElementById('fm-totp-trust-left');
+        if(out)out.textContent=fmTrustFmt(left);
+        var timer=setInterval(function(){
+            left--;
+            if(left<=0){
+                clearInterval(timer);
+                el.innerHTML='<span class="mut">信任已过期（下次登录需重新验证）</span>';
+                return;
+            }
+            if(out)out.textContent=fmTrustFmt(left);
+        },1000);
+    }
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);
+    else init();
+})();

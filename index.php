@@ -24,7 +24,7 @@
 
 define('FM_TITLE', '文件管理器');
 define('FM_VERSION', '2.0.0');
-define('FM_BUILD', '20261217-1797501896');   // 构建标记：页面源码中可核对服务器上的文件版本（格式：日期-Unix秒）
+define('FM_BUILD', '20261219-1797643234');   // 构建标记：页面源码中可核对服务器上的文件版本（格式：日期-Unix秒）
 define('FM_CONFIG', __DIR__ . '/fm_config.php');   // 配置文件（自动生成）
 define('FM_MAX_TEXT_SIZE', 2 * 1024 * 1024);       // 2MB：在线查看/编辑的大小上限
 define('FM_TEXT_EXTS', 'php,phtml,txt,md,markdown,json,js,mjs,cjs,ts,jsx,tsx,css,scss,less,sass,html,htm,xhtml,xml,xsl,yml,yaml,ini,env,log,csv,tsv,sql,sh,bash,bat,cmd,py,rb,go,java,c,h,cpp,hpp,cs,rs,swift,kt,lua,pl,conf,cfg,htaccess,gitignore,gitattributes,editorconfig,lock,svg,vue,toml,properties,diff,patch');
@@ -39,6 +39,8 @@ define('FM_SEARCH_LIMIT', 200);    // 递归搜索最多返回结果数
 define('FM_THUMB_MAX', 524288);    // 列表显示缩略图的图片大小上限（512KB）
 define('FM_LOG_HDR', '<?php http_response_code(404); exit; __halt_compiler();');   // 日志首行防直链桩：直接敲 URL 返回 404，不吐数据
 define('FM_LOCK_HDR', '<?php http_response_code(404); exit; __halt_compiler();');  // 登录锁文件首行防直链桩
+define('FM_TOTP_TRUST_DEFAULT', 7 * 86400);   // 两步验证默认信任时长：7 天
+define('FM_TOTP_TRUST_MAX', 365 * 86400);     // 两步验证信任时长上限：365 天
 
 error_reporting(E_ALL);
 ini_set('display_errors', '0');
@@ -47,12 +49,7 @@ if (function_exists('mb_internal_encoding')) mb_internal_encoding('UTF-8');
 
 if (session_status() === PHP_SESSION_NONE) {
     /* Cookie 作用域收窄到管理器所在目录；HTTPS 下自动加 secure 标记 */
-    $__sn = isset($_SERVER['SCRIPT_NAME']) ? (string)$_SERVER['SCRIPT_NAME'] : '';
-    $__p  = '/';
-    if ($__sn !== '' && basename($__sn) === 'index.php') {
-        $__d = rtrim(str_replace('\\', '/', dirname($__sn)), '/');
-        $__p = ($__d === '' ? '' : $__d) . '/';
-    }
+    $__p = fm_cookie_path();
     session_name('FMSESSID');
     session_set_cookie_params(array(
         'httponly' => true,
@@ -66,6 +63,17 @@ if (session_status() === PHP_SESSION_NONE) {
 /* ============================================================
  *  通用工具函数
  * ========================================================== */
+
+/** 管理器目录对应的 Cookie 路径（会话 Cookie 与两步验证信任 Cookie 共用） */
+function fm_cookie_path() {
+    $sn = isset($_SERVER['SCRIPT_NAME']) ? (string)$_SERVER['SCRIPT_NAME'] : '';
+    $p  = '/';
+    if ($sn !== '' && basename($sn) === 'index.php') {
+        $d = rtrim(str_replace('\\', '/', dirname($sn)), '/');
+        $p = ($d === '' ? '' : $d) . '/';
+    }
+    return $p;
+}
 
 /** HTML 转义输出 */
 function fm_e($s) {
@@ -2299,6 +2307,112 @@ function fm_totp_uri($secret, $user) {
          . '&issuer=' . rawurlencode(FM_TITLE) . '&digits=6&period=30';
 }
 
+/** 两步验证信任时长（秒）；默认 7 天，0 = 不信任（每次登录均需验证码） */
+function fm_totp_trust_ttl() {
+    $cfg = fm_config();
+    if (!is_array($cfg) || !isset($cfg['totp_trust'])) return FM_TOTP_TRUST_DEFAULT;
+    $v = (int)$cfg['totp_trust'];
+    if ($v < 0) $v = 0;
+    if ($v > FM_TOTP_TRUST_MAX) $v = FM_TOTP_TRUST_MAX;
+    return $v;
+}
+
+/** 信任 Cookie 的签名密钥：会话令牌或 TOTP 密钥变化后旧信任自动失效 */
+function fm_totp_trust_key() {
+    $cfg = fm_config();
+    if (!is_array($cfg) || empty($cfg['sesskey']) || empty($cfg['totp_secret'])) return '';
+    return hash_hmac('sha256', 'fm-totp-trust-v1', (string)$cfg['sesskey'] . '|' . (string)$cfg['totp_secret'], true);
+}
+
+function fm_totp_trust_sign($exp) {
+    $key = fm_totp_trust_key();
+    if ($key === '') return '';
+    return hash_hmac('sha256', 'trust|' . (int)$exp, $key);
+}
+
+/** 当前浏览器信任到期时间（Unix 时间戳）；未信任 / 签名无效 / 已过期返回 0 */
+function fm_totp_trust_expiry() {
+    if (empty($_COOKIE['FM_TOTP_TRUST'])) return 0;
+    $raw = (string)$_COOKIE['FM_TOTP_TRUST'];
+    $parts = explode('.', $raw, 2);
+    if (count($parts) !== 2 || !preg_match('/^\d+$/', $parts[0])) return 0;
+    $exp = (int)$parts[0];
+    if ($exp <= time()) return 0;
+    $sig = fm_totp_trust_sign($exp);
+    if ($sig === '' || !hash_equals($sig, $parts[1])) return 0;
+    return $exp;
+}
+
+function fm_totp_trust_remaining() {
+    $exp = fm_totp_trust_expiry();
+    return $exp > time() ? $exp - time() : 0;
+}
+
+/** 为当前浏览器签发两步验证信任 Cookie（调用前需确保 TOTP 已启用或刚启用） */
+function fm_totp_trust_set($ttl = null) {
+    if ($ttl === null) $ttl = fm_totp_trust_ttl();
+    $ttl = max(0, min(FM_TOTP_TRUST_MAX, (int)$ttl));
+    if ($ttl <= 0) { fm_totp_trust_clear(); return 0; }
+    $exp = time() + $ttl;
+    $sig = fm_totp_trust_sign($exp);
+    if ($sig === '') return 0;
+    $val = $exp . '.' . $sig;
+    $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
+    if (PHP_VERSION_ID >= 70300) {
+        setcookie('FM_TOTP_TRUST', $val, array(
+            'expires'  => $exp,
+            'path'     => fm_cookie_path(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+            'secure'   => $secure,
+        ));
+    } else {
+        setcookie('FM_TOTP_TRUST', $val, $exp, fm_cookie_path(), '', $secure, true);
+    }
+    $_COOKIE['FM_TOTP_TRUST'] = $val;
+    return $exp;
+}
+
+/** 清除当前浏览器的信任 Cookie */
+function fm_totp_trust_clear() {
+    $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
+    if (!headers_sent()) {
+        if (PHP_VERSION_ID >= 70300) {
+            setcookie('FM_TOTP_TRUST', '', array(
+                'expires'  => time() - 3600,
+                'path'     => fm_cookie_path(),
+                'httponly' => true,
+                'samesite' => 'Lax',
+                'secure'   => $secure,
+            ));
+        } else {
+            setcookie('FM_TOTP_TRUST', '', time() - 3600, fm_cookie_path(), '', $secure, true);
+        }
+    }
+    unset($_COOKIE['FM_TOTP_TRUST']);
+}
+
+/** 秒数格式化为简短中文时长（如 7 天 / 2 小时 / 30 分钟） */
+function fm_format_duration($sec) {
+    $sec = max(0, (int)$sec);
+    if ($sec === 0) return '0 秒';
+    if ($sec % 86400 === 0) return (int)($sec / 86400) . ' 天';
+    if ($sec % 3600 === 0)  return (int)($sec / 3600) . ' 小时';
+    if ($sec % 60 === 0)    return (int)($sec / 60) . ' 分钟';
+    return $sec . ' 秒';
+}
+
+/** 秒数格式化为倒计时（如 6 天 23:59:59 / 02:03:04） */
+function fm_format_countdown($sec) {
+    $sec = max(0, (int)$sec);
+    $d = intdiv($sec, 86400);
+    $h = intdiv($sec % 86400, 3600);
+    $m = intdiv($sec % 3600, 60);
+    $s = $sec % 60;
+    $t = sprintf('%02d:%02d:%02d', $h, $m, $s);
+    return $d > 0 ? $d . ' 天 ' . $t : $t;
+}
+
 /* ============================================================
  *  操作日志增强：筛选 / 分页 / 导出 / 清理
  * ========================================================== */
@@ -2720,6 +2834,7 @@ function fm_share_abs_url($token) {
 function fm_handle_totpstart() {
     $cfg = fm_config();
     if ($cfg === null || fm_totp_enabled()) fm_redirect();
+    fm_totp_trust_clear();
     $cfg['totp_secret'] = fm_totp_new_secret();
     $cfg['totp_enabled'] = 0;
     if (!fm_save_config($cfg)) { fm_flash('保存配置失败', 'err'); fm_redirect(); }
@@ -2737,8 +2852,12 @@ function fm_handle_totpconfirm() {
     }
     $cfg['totp_enabled'] = 1;
     if (!fm_save_config($cfg)) { fm_flash('保存配置失败', 'err'); fm_redirect(); }
+    $trustTtl = fm_totp_trust_ttl();
+    if ($trustTtl > 0) fm_totp_trust_set($trustTtl);
     fm_log('两步验证', '已启用');
-    fm_flash('两步验证已启用，下次登录需要输入动态验证码');
+    fm_flash($trustTtl > 0
+        ? '两步验证已启用，当前浏览器已信任 ' . fm_format_duration($trustTtl)
+        : '两步验证已启用，下次登录需要输入动态验证码');
     fm_redirect();
 }
 
@@ -2753,6 +2872,7 @@ function fm_handle_totpdisable() {
     }
     unset($cfg['totp_secret'], $cfg['totp_enabled']);
     if (!fm_save_config($cfg)) { fm_flash('保存配置失败', 'err'); fm_redirect(); }
+    fm_totp_trust_clear();
     fm_log('两步验证', '已关闭');
     fm_flash('两步验证已关闭');
     fm_redirect();
@@ -2763,7 +2883,32 @@ function fm_handle_totpcancel() {
     if ($cfg === null || fm_totp_enabled()) fm_redirect();
     unset($cfg['totp_secret'], $cfg['totp_enabled']);
     fm_save_config($cfg);
+    fm_totp_trust_clear();
     fm_redirect();
+}
+
+function fm_handle_totptrust() {
+    $cfg = fm_config();
+    if ($cfg === null || !fm_totp_enabled()) { fm_flash('请先启用两步验证', 'err'); fm_redirect(fm_self() . '?totp_setup=1'); }
+    $val  = trim(isset($_POST['trustnum']) ? (string)$_POST['trustnum'] : '');
+    $unit = isset($_POST['trustunit']) ? (string)$_POST['trustunit'] : 'd';
+    if (!preg_match('/^\d{1,6}$/', $val)) { fm_flash('信任时长需为非负整数', 'err'); fm_redirect(fm_self() . '?totp_setup=1'); }
+    $unitSec = array('m' => 60, 'h' => 3600, 'd' => 86400);
+    if (!isset($unitSec[$unit])) $unit = 'd';
+    $sec = (int)$val * $unitSec[$unit];
+    if ($sec > FM_TOTP_TRUST_MAX) { fm_flash('信任时长不能超过 365 天', 'err'); fm_redirect(fm_self() . '?totp_setup=1'); }
+    $cfg['totp_trust'] = $sec;
+    if (!fm_save_config($cfg)) { fm_flash('保存配置失败', 'err'); fm_redirect(fm_self() . '?totp_setup=1'); }
+    if ($sec > 0) {
+        fm_totp_trust_set($sec);
+        $msg = '信任时长已设为 ' . $val . ($unit === 'd' ? ' 天' : ($unit === 'h' ? ' 小时' : ' 分钟')) . '，当前浏览器已受信任';
+    } else {
+        fm_totp_trust_clear();
+        $msg = '已关闭信任设备，每次登录都需要验证动态验证码';
+    }
+    fm_log('两步验证', $msg);
+    fm_flash($msg);
+    fm_redirect(fm_self() . '?totp_setup=1');
 }
 
 function fm_handle_setlogretention() {
@@ -3344,6 +3489,7 @@ function fm_handle_changepass() {
         fm_redirect();
     }
     session_regenerate_id(true);   // 换密码后重置会话 ID，更安全
+    fm_totp_trust_clear();         // 密码变更后旧的两步验证信任失效
     $_SESSION['fm_auth'] = true;   // 保持当前登录状态
     $_SESSION['fm_user'] = $newCfg['user'];
     $_SESSION['fm_skey'] = $newCfg['sesskey'];
@@ -3369,6 +3515,7 @@ function fm_handle_changeuser() {
         fm_redirect();
     }
     session_regenerate_id(true);
+    fm_totp_trust_clear();         // 用户名变更会刷新 sesskey，同步清除旧信任
     $_SESSION['fm_auth'] = true;
     $_SESSION['fm_user'] = $nu;
     $_SESSION['fm_skey'] = $newCfg['sesskey'];
@@ -3590,25 +3737,60 @@ $__totpOn = !empty($__tcfg['totp_enabled']) && !empty($__tcfg['totp_secret']);
 $__totpSecret = (!$__totpOn && !empty($__tcfg['totp_secret'])) ? (string)$__tcfg['totp_secret'] : '';
 $__totpUri = $__totpSecret !== '' ? fm_totp_uri($__totpSecret, fm_current_user()) : '';
 $__totpQr = ($__totpSecret !== '' && $__totpUri !== '') ? fm_qr_svg($__totpUri) : '';
+$__trustTtl = fm_totp_trust_ttl();
+$__trustRemain = $__totpOn ? fm_totp_trust_remaining() : 0;
+if ($__trustTtl > 0) {
+    if ($__trustTtl % 86400 === 0)     { $__ttVal = $__trustTtl / 86400; $__ttUnit = 'd'; }
+    elseif ($__trustTtl % 3600 === 0)  { $__ttVal = $__trustTtl / 3600;  $__ttUnit = 'h'; }
+    else                               { $__ttVal = (int)round($__trustTtl / 60); $__ttUnit = 'm'; }
+} else { $__ttVal = 0; $__ttUnit = 'd'; }
 ?>
 <div class="modal-mask" id="fm-set-totp">
   <div class="modal">
     <div class="modal-head"><span>🔐 两步验证（TOTP）</span><button type="button" class="modal-x" onclick="fmCloseSet()" title="关闭">×</button></div>
 <?php if ($__totpOn): ?>
-    <form method="post">
-      <input type="hidden" name="action" value="totpdisable">
-      <input type="hidden" name="csrf" value="<?= fm_e(fm_csrf_token()) ?>">
-      <div class="modal-body">
-        <div class="flash ok" style="margin:0 0 12px">✓ 两步验证已启用，登录时需要输入验证器中的 6 位动态验证码。</div>
+    <div class="modal-body">
+      <div class="flash ok" style="margin:0 0 12px">✓ 两步验证已启用，登录时需要输入验证器中的 6 位动态验证码。</div>
+      <form method="post" id="fm-totp-disable" style="margin-bottom:14px">
+        <input type="hidden" name="action" value="totpdisable">
+        <input type="hidden" name="csrf" value="<?= fm_e(fm_csrf_token()) ?>">
         <label for="pp-totp-cur" style="margin-top:0">当前密码（关闭验证）</label>
         <input id="pp-totp-cur" type="password" name="curpass" required autocomplete="current-password">
         <div class="mut" style="font-size:12px;margin:8px 0 0">关闭后登录将只校验密码。</div>
+      </form>
+      <div style="border-top:1px solid var(--border);padding-top:14px">
+        <div style="font-weight:600;font-size:13.5px;margin-bottom:4px">信任设备</div>
+        <div class="mut" style="font-size:12px;line-height:1.7">通过动态验证码登录后，在信任时长内再次登录可跳过两步验证（仅当前浏览器）。</div>
+        <div id="fm-totp-trust-status" data-remain="<?= (int)$__trustRemain ?>" style="margin:9px 0;font-size:12.5px;line-height:1.7">
+<?php if ($__trustRemain > 0): ?>
+          <span style="color:var(--ok)">● 当前浏览器已信任</span>，剩余 <b id="fm-totp-trust-left" style="font-family:var(--mono)"><?= fm_e(fm_format_countdown($__trustRemain)) ?></b>
+<?php else: ?>
+          <span class="mut">当前浏览器未处于信任期</span>
+<?php endif; ?>
+        </div>
+        <form method="post">
+          <input type="hidden" name="action" value="totptrust">
+          <input type="hidden" name="csrf" value="<?= fm_e(fm_csrf_token()) ?>">
+          <label for="pp-trust-num" style="margin-top:0">自定义信任时长（0 = 不信任，每次登录都需验证）</label>
+          <div style="display:flex;gap:8px">
+            <input id="pp-trust-num" type="number" name="trustnum" value="<?= (int)$__ttVal ?>" min="0" max="365" step="1" style="flex:1">
+            <select name="trustunit" class="pp-unit">
+              <option value="m"<?= $__ttUnit === 'm' ? ' selected' : '' ?>>分钟</option>
+              <option value="h"<?= $__ttUnit === 'h' ? ' selected' : '' ?>>小时</option>
+              <option value="d"<?= $__ttUnit === 'd' ? ' selected' : '' ?>>天</option>
+            </select>
+          </div>
+          <div class="mut" style="font-size:12px;margin:6px 0 0">保存后当前浏览器立即进入新的信任期；最长 365 天。</div>
+          <div style="display:flex;justify-content:flex-end;margin-top:10px">
+            <button class="btn primary" type="submit">保存信任时长</button>
+          </div>
+        </form>
       </div>
-      <div class="modal-foot" style="justify-content:flex-end">
-        <button class="btn primary" type="button" onclick="fmCloseSet()">完成</button>
-        <button class="btn danger" type="submit">关闭两步验证</button>
-      </div>
-    </form>
+    </div>
+    <div class="modal-foot" style="justify-content:flex-end">
+      <button class="btn" type="button" onclick="fmCloseSet()">完成</button>
+      <button class="btn danger" type="submit" form="fm-totp-disable">关闭两步验证</button>
+    </div>
 <?php elseif ($__totpSecret !== ''): ?>
     <div class="modal-body">
       <div class="mut" style="font-size:12.5px;margin-bottom:10px">请用验证器 App（Google Authenticator、Microsoft Authenticator、1Password 等）扫描下方二维码，或手动输入密钥，然后输入生成的 6 位验证码完成启用。</div>
@@ -4428,10 +4610,12 @@ function fm_render_totp() {
         fm_redirect(fm_self() . '?login=1');
     }
     fm_page_head('两步验证', null, 'auth-body');
+    $__trustTtl = fm_totp_trust_ttl();
     ?>
 <div class="auth-wrap"><div class="card">
   <h1>🔐 两步验证</h1>
   <p class="sub">请输入验证器里的 6 位动态验证码 · 账号：<?= fm_e($p['user']) ?></p>
+  <?php if ($__trustTtl > 0): ?><p class="sub" style="font-size:12px">验证成功后，本浏览器将信任 <?= fm_e(fm_format_duration($__trustTtl)) ?>，期间无需再次验证。</p><?php endif; ?>
   <form method="post" action="<?= fm_e(fm_self()) ?>">
     <input type="hidden" name="action" value="totpverify">
     <input type="hidden" name="csrf" value="<?= fm_e(fm_csrf_token()) ?>">
@@ -4931,6 +5115,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($idOk && password_verify($p, $cfg['hash'])) {
             fm_login_clear();
             if (fm_totp_enabled()) {
+                if (fm_totp_trust_expiry() > time()) {
+                    session_regenerate_id(true);
+                    $_SESSION['fm_auth'] = true;
+                    $_SESSION['fm_user'] = $cfgUser;
+                    $_SESSION['fm_skey'] = fm_sesskey();
+                    fm_log('登录成功', '用户：' . $cfgUser . '（信任设备免验证）');
+                    fm_redirect();
+                }
                 session_regenerate_id(true);
                 $_SESSION['fm_totp_pending'] = array('user' => $cfgUser, 'until' => time() + 300);
                 fm_redirect(fm_self() . '?totp=1');
@@ -4994,6 +5186,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION['fm_auth'] = true;
         $_SESSION['fm_user'] = $pend['user'];
         $_SESSION['fm_skey'] = fm_sesskey();
+        fm_totp_trust_set();
         fm_log('登录成功', '用户：' . $pend['user'] . '（两步验证）');
         fm_redirect();
     }
@@ -5028,6 +5221,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'totpconfirm': fm_handle_totpconfirm(); break;
         case 'totpdisable': fm_handle_totpdisable(); break;
         case 'totpcancel': fm_handle_totpcancel(); break;
+        case 'totptrust': fm_handle_totptrust(); break;
         case 'setlogretention': fm_handle_setlogretention(); break;
         case 'importconfig': fm_handle_importconfig(); break;
         case 'zipdl':  fm_handle_zipdl();  break;
