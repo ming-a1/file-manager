@@ -795,15 +795,17 @@
             var name=items[i].getAttribute('data-name');
             if(!map[name])continue;
             items[i].classList.add('conflict');
+            var copt=document.createElement('div');
+            copt.className='conflict-opts';
             var badge=document.createElement('span');
             badge.className='cbadge'; badge.textContent='⚠ 同名';
             var sel=document.createElement('select');
             sel.className='conflict-sel';
             sel.setAttribute('data-name',name);
             sel.innerHTML='<option value="rename">重命名上传</option><option value="overwrite">覆盖上传</option>';
-            var x=items[i].querySelector('.fitem-x');
-            if(x){items[i].insertBefore(badge,x);items[i].insertBefore(sel,x);}
-            else{items[i].appendChild(badge);items[i].appendChild(sel);}
+            copt.appendChild(badge);
+            copt.appendChild(sel);
+            items[i].appendChild(copt);
             fmSegEnhance(sel);
         }
     }

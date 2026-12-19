@@ -177,10 +177,11 @@ tr.fm-dropdir.drag-over>td{background:rgba(47,125,246,.16)!important}
 a.fm-dropdir{border-radius:6px;transition:background .12s,color .12s}
 a.fm-dropdir.drag-over{background:rgba(47,125,246,.18);color:var(--accent)!important}
 body.fm-dragging,body.fm-dragging *{cursor:grabbing!important}
-.fileitem.conflict{border-color:rgba(199,119,0,.55);background:rgba(199,119,0,.06)}
+.fileitem.conflict{border-color:rgba(199,119,0,.55);background:rgba(199,119,0,.06);flex-wrap:wrap}
 .fileitem .cbadge{color:var(--warn);font-size:11.5px;white-space:nowrap;flex-shrink:0}
-.fileitem .fm-seg{padding:2px;border-radius:6px}
-.fileitem .fm-seg-btn{padding:4px 8px;font-size:11.5px;border-radius:5px}
+.fileitem .conflict-opts{display:flex;align-items:center;gap:8px;flex:1 1 100%;width:100%;padding-top:5px;border-top:1px dashed rgba(199,119,0,.35);order:10}
+.fileitem .conflict-opts .fm-seg{margin-left:auto;padding:2px;border-radius:6px}
+.fileitem .conflict-opts .fm-seg-btn{padding:5px 12px;font-size:12px;border-radius:5px}
 .conflict-sel{font-size:12px;padding:2px 4px;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--text);flex-shrink:0;font-family:inherit;outline:none}
 .conflict-sel:focus{border-color:var(--accent)}
 /* 屏蔽列表输入框 */
