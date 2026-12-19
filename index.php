@@ -24,7 +24,7 @@
 
 define('FM_TITLE', '文件管理器');
 define('FM_VERSION', '2.0.0');
-define('FM_BUILD', '20261219-1797646059');   // 构建标记：页面源码中可核对服务器上的文件版本（格式：日期-Unix秒）
+define('FM_BUILD', '20261219-1797646142');   // 构建标记：页面源码中可核对服务器上的文件版本（格式：日期-Unix秒）
 define('FM_CONFIG', __DIR__ . '/fm_config.php');   // 配置文件（自动生成）
 define('FM_MAX_TEXT_SIZE', 2 * 1024 * 1024);       // 2MB：在线查看/编辑的大小上限
 define('FM_TEXT_EXTS', 'php,phtml,txt,md,markdown,json,js,mjs,cjs,ts,jsx,tsx,css,scss,less,sass,html,htm,xhtml,xml,xsl,yml,yaml,ini,env,log,csv,tsv,sql,sh,bash,bat,cmd,py,rb,go,java,c,h,cpp,hpp,cs,rs,swift,kt,lua,pl,conf,cfg,htaccess,gitignore,gitattributes,editorconfig,lock,svg,vue,toml,properties,diff,patch');
@@ -4251,7 +4251,7 @@ function fm_render_logs() {
         <label class="mut" style="margin:0;font-size:12px;display:inline-flex;align-items:center;gap:4px">自动清理
           <input type="number" name="days" min="0" max="3650" value="<?= (int)$ret ?>" style="width:64px;padding:5px 6px;font-size:12px"> 天前
         </label>
-        <button class="btn sm" type="submit">保存</button>
+        <button class="btn" type="submit">保存</button>
       </form>
       <form method="post" action="">
         <input type="hidden" name="action" value="clearlog">
